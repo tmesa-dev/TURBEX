@@ -30,6 +30,13 @@ DEFAULTS = {
     "update_repo": "",            # empty -> app.version.GITHUB_REPO
     "last_update_check": 0,
     "skipped_version": "",
+    # Game Boost (core/boost.py)
+    "boost_enabled": True,          # master switch
+    "boost_default_profile": "balanced",   # games with no known need ("auto" and no suggestion)
+    "boost_bg_apps": [],            # process names closed by the "fps" profile while playing
+    "boost_reopen_bg": True,
+    "boost_backup": {},
+    "boost_power_restore": None,
 }
 
 ACCENTS = ["#7c5cff", "#00d1ff", "#ff3d71", "#00e096", "#ffaa00", "#ff6b35", "#e040fb", "#4d7cff"]

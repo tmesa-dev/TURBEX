@@ -93,6 +93,7 @@ class AppController(QObject):
         self.pending_release = None
         self.launcher = GameLauncher(db, self.env, on_session_end=lambda g, d: self._session_end.emit(g, d),
                                      on_session_start=lambda g: self._session_start.emit(g))
+        self.launcher.recover()   # a crash must never leave the performance power plan switched on
         self._refresh_timer = QTimer(self, singleShot=True, interval=120)
         self._refresh_timer.timeout.connect(self.reload)
         self._db_changed.connect(self._on_db_changed)
@@ -229,6 +230,13 @@ class AppController(QObject):
             self.toast.emit(tr("launching_via", t=g.title, p=plan.client_name), "info")
         else:
             self.toast.emit(tr("launching", t=g.title), "info")
+        if plan.boost:
+            from ui.perf import profile_name
+            from core.boost import effective_profile
+            prof = effective_profile(self.settings.get, self.db.get_game_settings(game_id), g.title, g.categories)
+            items = "، ".join(tr(k) for k in plan.boost) if self.settings.get("language") == "ar" \
+                else ", ".join(tr(k) for k in plan.boost)
+            self.toast.emit(tr("boost_toast", t=profile_name(prof), items=items), "success")
         self.running_changed.emit(game_id, True)
         act = self.settings.get("on_game_launch")
         if act in ("minimize", "tray"):
@@ -320,6 +328,43 @@ class AppController(QObject):
         gid = self.db.add_manual_game(title, exe, args, cover, source=kind)
         self.fetch_covers(only=[gid])
         return gid
+
+    # ------------------------------------------------------------------ game boost
+    def set_boost_mode(self, game_id: int, mode: str):
+        gs = self.db.get_game_settings(game_id)
+        gs.boost_mode = mode
+        self.db.save_game_settings(gs)
+        self.boost_profile_changed(game_id)
+        g = self.game(game_id)
+        if g:
+            from ui.perf import mode_label
+            self.toast.emit(f"⚡ {g.title}: {mode_label(self, g, mode)}", "info")
+
+    def boost_profile_changed(self, game_id: int):
+        """Undo per-exe Windows tweaks the game's new profile no longer uses."""
+        from core import boost
+        g = self.game(game_id)
+        gs = self.db.get_game_settings(game_id)
+        opts = boost.resolve(self.settings.get, gs, g.title if g else "", g.categories if g else ())
+        kinds = [k for k in ("gpu", "fso") if not (opts and getattr(opts, k))]
+        if kinds and gs.boost_exes:
+            self.launcher.tweaks.revert(gs.boost_exes, kinds)
+
+    def undo_boost_changes(self) -> int:
+        n = self.launcher.tweaks.revert()
+        if not any(self.launcher.is_running(g.id) for g in self.games):
+            self.launcher.power.restore()
+        return n
+
+    def power_boost_kind(self) -> str:
+        from core import boost
+        p = boost.Power()
+        try:
+            if p.best_scheme():
+                return "scheme"
+        except Exception:
+            pass
+        return "overlay" if p.get_overlay() is not None else "none"
 
     # ------------------------------------------------------------------ updates
     def update_repo(self) -> str:

@@ -77,11 +77,12 @@ def execute_plan(plan: LaunchPlan, admin: bool = False) -> Optional[int]:
 class SessionTracker(threading.Thread):
     def __init__(self, db: Database, game_id: int, source: str, track_dirs: list, on_end: Callable,
                  close_after: Optional[list] = None, wait_timeout: float = 240, poll: float = 3.0,
-                 on_start: Optional[Callable] = None):
+                 on_start: Optional[Callable] = None, on_procs: Optional[Callable] = None):
         super().__init__(daemon=True, name=f"session-{game_id}")
         self.db, self.game_id, self.source = db, game_id, source
         self.dirs = [_norm(d) for d in track_dirs if d]
         self.on_end, self.on_start = on_end, on_start
+        self.on_procs = on_procs
         self.close_after = close_after or []
         self.wait_timeout, self.poll = wait_timeout, poll
         self._halt = threading.Event()
@@ -91,14 +92,22 @@ class SessionTracker(threading.Thread):
 
     def _running(self) -> bool:
         import psutil
+        found = []
         for p in psutil.process_iter(["exe"]):
             exe = p.info.get("exe")
             if not exe:
                 continue
             ne = os.path.normcase(exe)
             if any(ne.startswith(d) for d in self.dirs):
-                return True
-        return False
+                found.append(p)
+                if not self.on_procs:
+                    return True
+        if found and self.on_procs:
+            try:
+                self.on_procs(found)
+            except Exception:
+                log.exception("game boost failed")
+        return bool(found)
 
     def run(self):
         duration = None
@@ -158,12 +167,48 @@ class SessionTracker(threading.Thread):
 
 class GameLauncher:
     def __init__(self, db: Database, env: Optional[ScanEnv] = None,
-                 on_session_end: Optional[Callable] = None, on_session_start: Optional[Callable] = None):
+                 on_session_end: Optional[Callable] = None, on_session_start: Optional[Callable] = None,
+                 reg=None, power=None):
         self.db = db
         self.env = env or ScanEnv.system()
         self.on_session_end = on_session_end or (lambda gid, dur: None)
         self.on_session_start = on_session_start
         self._trackers: dict = {}
+        self._boosts: dict = {}
+        from core import boost
+        self.reg = reg or (boost.Reg() if sys.platform == "win32" else boost.FakeReg())
+        self.tweaks = boost.ExeTweaks(self.reg, lambda: db.get_setting("boost_backup", {}),
+                                      lambda b: db.set_setting("boost_backup", b))
+        self.power = boost.PowerBoost(power or boost.Power(), self._setting, db.set_setting)
+
+    def _setting(self, key):
+        from settings.app_settings import DEFAULTS
+        return self.db.get_setting(key, DEFAULTS.get(key))
+
+    def recover(self) -> None:
+        """At startup: undo a power plan left switched by a crash."""
+        if not self._boosts:
+            self.power.restore()
+
+    def _boost_exes(self, game: Game, src: SourceRecord, settings: GameSettings, plan: LaunchPlan) -> list:
+        from integrations.base import find_main_exe
+        exes = list(settings.boost_exes)
+        if settings.custom_exe:
+            exes.append(settings.custom_exe)
+        if plan.kind == "exe" and plan.target.lower().endswith(".exe"):
+            exes.append(plan.target)
+        if not exes and src.install_path:
+            main = find_main_exe(src.install_path, game.title)
+            if main:
+                exes.append(main)
+        return exes
+
+    def _remember_exes(self, game_id: int, exes: list) -> None:
+        gs = self.db.get_game_settings(game_id)
+        merged = list(dict.fromkeys(gs.boost_exes + exes))[-10:]
+        if merged != gs.boost_exes:
+            gs.boost_exes = merged
+            self.db.save_game_settings(gs)
 
     # -------------------------------------------------------------- source selection
     @staticmethod
@@ -210,17 +255,43 @@ class GameLauncher:
                     execute_plan(LaunchPlan(kind="exe", target=app, cwd=str(Path(app).parent)))
                 except LaunchError as e:
                     log.warning("companion app %s failed: %s", app, e.detail)
-        log.info("launch game=%s source=%s plan=%s %s %s", game.id, src.source, plan.kind, plan.target, plan.args)
-        execute_plan(plan, admin=want_admin)
+        from core import boost
+        opts = boost.resolve(self._setting, settings, game.title, game.categories)
+        session = None
+        if opts:
+            session = boost.BoostSession(opts, self.tweaks, self.power,
+                                         lambda exes, gid=game.id: self._remember_exes(gid, exes))
+            try:
+                session.before_launch(self._boost_exes(game, src, settings, plan))
+            except Exception:
+                log.exception("game boost: before_launch failed")
+            plan.boost = list(session.applied)
+        log.info("launch game=%s source=%s plan=%s %s %s boost=%s", game.id, src.source, plan.kind, plan.target,
+                 plan.args, plan.boost)
+        try:
+            execute_plan(plan, admin=want_admin)
+        except Exception:
+            if session:
+                session.end()
+            raise
+        if session:
+            self._boosts[game.id] = session
         tracker = SessionTracker(self.db, game.id, src.source, plan.track_dirs, self._ended,
                                  close_after=settings.close_after if settings.close_after_enabled else [],
-                                 on_start=self.on_session_start)
+                                 on_start=self.on_session_start,
+                                 on_procs=session.on_processes if session else None)
         self._trackers[game.id] = tracker
         tracker.start()
         return plan
 
     def _ended(self, game_id, duration):
         self._trackers.pop(game_id, None)
+        session = self._boosts.pop(game_id, None)
+        if session:
+            try:
+                session.end()
+            except Exception:
+                log.exception("game boost: end failed")
         self.on_session_end(game_id, duration)
 
     def stop_all(self):

@@ -80,6 +80,9 @@ class SettingsPage(QScrollArea):
         g.add(labeled(tr("on_launch"), self.on_launch))
         v.addWidget(g)
 
+        # performance -----------------------------------------------------------
+        v.addWidget(self._build_performance())
+
         # updates ---------------------------------------------------------------
         v.addWidget(self._build_updates())
 
@@ -217,6 +220,60 @@ class SettingsPage(QScrollArea):
         self.plugin_results = []
         self.refresh_plugins()
         self._update_excluded()
+
+    # -------------------------------------------------------------------- performance
+    def _build_performance(self):
+        from PySide6.QtWidgets import QPlainTextEdit
+        from core import boost
+        from ui.perf import profile_name
+        p = Section(tr("s_performance"))
+        en = self._check("boost_enabled")
+        p.add(en)
+        self.def_prof = QComboBox()
+        for mode in ("balanced", "gpu", "fps", "off"):
+            self.def_prof.addItem(profile_name(mode), mode)
+        self.def_prof.setCurrentIndex(max(0, self.def_prof.findData(self.s.get("boost_default_profile"))))
+        self.def_prof.currentIndexChanged.connect(lambda: self.s.set("boost_default_profile", self.def_prof.currentData()))
+        p.add(labeled(tr("boost_default_profile"), self.def_prof))
+        for key in ("gpu", "fps", "balanced"):
+            l = QLabel(f"• {profile_name(key)} — {tr('boost_desc_' + key)}")
+            l.setObjectName("Small")
+            l.setWordWrap(True)
+            p.add(l)
+        kind = self.ctl.power_boost_kind()
+        pl = QLabel(tr("boost_power_note", p=tr({"scheme": "boost_power_scheme", "overlay": "boost_power_overlay"}
+                                               .get(kind, "boost_power_none"))))
+        pl.setObjectName("Muted")
+        p.add(pl)
+        reg = self.ctl.launcher.reg
+        gm = QCheckBox(tr("game_mode"))
+        gm.setChecked(boost.game_mode_enabled(reg))
+        gm.toggled.connect(lambda on: boost.set_game_mode(reg, on))
+        p.add(gm)
+        p.add(QLabel(tr("boost_bg_apps")))
+        self.bg = QPlainTextEdit("\n".join(self.s.get("boost_bg_apps") or []))
+        self.bg.setPlaceholderText("Discord.exe\nchrome.exe\nOneDrive.exe")
+        self.bg.setMaximumHeight(90)
+        self.bg.textChanged.connect(lambda: self.s.set(
+            "boost_bg_apps", [x.strip() for x in self.bg.toPlainText().splitlines() if x.strip()]))
+        p.add(self.bg)
+        p.add(self._check("boost_reopen_bg"))
+        row = QHBoxLayout()
+        undo = QPushButton(tr("boost_undo"))
+        undo.clicked.connect(lambda: self.ctl.toast.emit(tr("boost_undone", n=self.ctl.undo_boost_changes()), "success"))
+        row.addWidget(undo)
+        row.addStretch(1)
+        p.add(row)
+
+        def toggle(on):
+            for w in (self.def_prof, self.bg):
+                w.setEnabled(on)
+            if not on:
+                self.ctl.undo_boost_changes()
+        en.toggled.connect(toggle)
+        for w in (self.def_prof, self.bg):
+            w.setEnabled(bool(self.s.get("boost_enabled")))
+        return p
 
     # -------------------------------------------------------------------- updates
     def _build_updates(self):

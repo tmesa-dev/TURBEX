@@ -24,6 +24,19 @@ Options: `--minimized` starts TURBEX in the tray. `--debug` turns on detailed lo
 ```
 Setup.exe needs Inno Setup 6 (`winget install JRSoftware.InnoSetup`). It asks for English or Arabic, installs for all users or only for you, adds a Start menu entry, and registers TURBEX in **Settings → Apps → Installed apps** so it can be uninstalled from there.
 
+## Game Boost (performance profile per game)
+Each game has a profile: **Graphics**, **Frames / FPS**, **Balanced**, **Custom**, or **Off**. **Auto** suggests one from the title or category: Call of Duty → Graphics, Forza → Frames. While the game runs, TURBEX applies only documented Windows settings. None of them need administrator rights, and each one is undone:
+
+| Option | How | Undone |
+|---|---|---|
+| CPU priority | process priority class (High / Above normal) | ends with the game process |
+| Power plan | `powercfg /setactive` High/Ultimate performance; on PCs that only have Balanced, the "Best performance" power mode | restored when the last boosted game exits, and also at the next start after a crash |
+| Graphics card | `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` = `GpuPreference=2` (same as Settings → Display → Graphics) | the original value is restored |
+| Fullscreen optimizations | `AppCompatFlags\Layers` `DISABLEDXMAXIMIZEDWINDOWEDMODE` (same as the exe's Compatibility tab) | the original value is restored, keeping the user's own flags |
+| Background apps | closes the process names listed in Settings → Performance | reopened after the game |
+
+TURBEX does not edit game files or in-game graphics settings, and it does not touch anti-cheat.
+
 ## Updates (GitHub Releases)
 TURBEX checks `https://github.com/tmesa-dev/TURBEX/releases/latest` (Settings → Updates, or automatically every 6 hours while it runs). A new version opens a popup showing what's new with an **Update now** button, or a Windows notification when TURBEX is in the tray. It downloads `Setup.exe`, checks it against `Setup.exe.sha256`, and installs it silently. A release with no checksum, or a file that fails the check, is never installed.
 

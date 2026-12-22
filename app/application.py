@@ -144,6 +144,13 @@ class TurbexApp:
             pages.append(("details", None))
 
         def shot(i=0):
+            if i == len(pages) and self.ctl.games:      # per-game settings dialog with its performance box
+                from ui.dialogs.dialogs import GameSettingsDialog
+                d = GameSettingsDialog(self.ctl.db, self.ctl.games[0], w, self.ctl)
+                d.show()
+                QTimer.singleShot(800, lambda: (d.grab().save(str(out / "game_settings.png")), d.close(),
+                                                shot(i + 1)))
+                return
             if i >= len(pages):
                 self.window.palette_popup.open()
                 self.window.palette_popup.edit.setText("platform:steam")

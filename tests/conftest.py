@@ -14,6 +14,7 @@ from database.db import Database  # noqa: E402
 @pytest.fixture
 def db(tmp_path):
     d = Database(tmp_path / "t.db")
+    d.set_setting("boost_enabled", False)   # tests never touch the real power plan / registry
     yield d
     d.close()
 

@@ -51,7 +51,9 @@ def build_game_menu(ctl, game_id: int, parent, open_details=None, include_play=T
     m.addAction(tr("edit_details"), lambda: EditGameDialog(ctl.db, ctl.game(game_id), parent).exec())
     m.addAction(tr("change_cover"), lambda: EditGameDialog(ctl.db, ctl.game(game_id), parent).exec())
     m.addAction(tr("change_path"), lambda: ChangePathDialog(ctl.db, ctl.game(game_id), parent).exec())
-    m.addAction(tr("game_settings"), lambda: GameSettingsDialog(ctl.db, ctl.game(game_id), parent).exec())
+    m.addAction(tr("game_settings"), lambda: GameSettingsDialog(ctl.db, ctl.game(game_id), parent, ctl).exec())
+    from ui.perf import add_profile_menu
+    add_profile_menu(m, ctl, game_id)
     if g.install_path:
         m.addAction(tr("open_folder"), lambda: ctl.open_folder(game_id))
     if ctl.has_store(g):

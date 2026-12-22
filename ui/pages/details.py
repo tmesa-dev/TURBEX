@@ -109,7 +109,11 @@ class DetailsPage(QScrollArea):
         self.fav.setObjectName("Glass")
         self.fav.setFixedWidth(46)
         self.fav.clicked.connect(lambda: self.ctl.toggle_favorite(self.game_id))
-        for w in (self.play, self.manage, self.store, self.uninstall, self.fav):
+        self.perf = QPushButton()
+        self.perf.setObjectName("Glass")
+        self.perf.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.perf.clicked.connect(self._perf_menu)
+        for w in (self.play, self.manage, self.perf, self.store, self.uninstall, self.fav):
             btns.addWidget(w)
         btns.addStretch(1)
         info.addLayout(btns)
@@ -142,6 +146,33 @@ class DetailsPage(QScrollArea):
         ctl.covers_changed.connect(lambda gid: gid == self.game_id and self.show_game(gid))
         ctl.running_changed.connect(lambda gid, on: gid == self.game_id and self._update_play())
 
+    def _update_perf(self):
+        from core import boost
+        from ui.perf import profile_name
+        g = self.ctl.game(self.game_id)
+        if g is None:
+            return
+        if not self.ctl.settings.get("boost_enabled"):
+            self.perf.setText("⚡ " + tr("boost_off"))
+            return
+        gs = self.ctl.db.get_game_settings(g.id)
+        prof = boost.effective_profile(self.ctl.settings.get, gs, g.title, g.categories)
+        self.perf.setText("⚡ " + profile_name(prof))
+        self.perf.setToolTip(tr("boost_desc_" + prof) if prof in ("gpu", "fps", "balanced", "custom", "off") else "")
+
+    def _perf_menu(self):
+        from PySide6.QtWidgets import QMenu
+        from ui.perf import add_profile_menu
+        holder = QMenu(self)
+        sub = add_profile_menu(holder, self.ctl, self.game_id)
+        sub.addSeparator()
+        from ui.dialogs.dialogs import GameSettingsDialog
+        sub.addAction(tr("game_settings"), lambda: GameSettingsDialog(self.ctl.db, self.ctl.game(self.game_id), self,
+                                                                      self.ctl).exec())
+        from PySide6.QtCore import QTimer
+        sub.aboutToHide.connect(lambda: QTimer.singleShot(0, self._update_perf))
+        sub.exec(self.perf.mapToGlobal(self.perf.rect().bottomLeft()))
+
     def show_game(self, game_id: int):
         g = self.ctl.game(game_id)
         if g is None:
@@ -167,6 +198,7 @@ class DetailsPage(QScrollArea):
         self.store.setVisible(self.ctl.has_store(g))
         self.uninstall.setVisible(g.installed and self.ctl.uninstall_supported(g))
         self._update_play()
+        self._update_perf()
 
         while self.grid.count():
             it = self.grid.takeAt(0)

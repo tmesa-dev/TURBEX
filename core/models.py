@@ -62,6 +62,14 @@ class GameSettings:
     companion_apps: list = field(default_factory=list)   # list of exe paths started with the game
     close_after: list = field(default_factory=list)      # process names closed after the session
     close_after_enabled: bool = False
+    # Game Boost profile (core/boost.py): auto | gpu | fps | balanced | custom | off
+    boost_mode: str = "auto"
+    boost_priority: Optional[str] = None    # custom only: "high" | "above_normal" | ""
+    boost_power: Optional[bool] = None
+    boost_gpu: Optional[bool] = None
+    boost_fso: Optional[bool] = None
+    boost_close_bg: Optional[bool] = None
+    boost_exes: list = field(default_factory=list)   # game exes seen while playing (for GPU/FSO tweaks)
 
 
 @dataclass
@@ -117,6 +125,7 @@ class LaunchPlan:
     track_dirs: list = field(default_factory=list)   # folders whose processes count as "the game"
     client_name: Optional[str] = None                # platform client involved, for messages
     note: Optional[str] = None
+    boost: list = field(default_factory=list)        # i18n keys of the Game Boost items applied
 
 
 def dumps(obj: Any) -> str:

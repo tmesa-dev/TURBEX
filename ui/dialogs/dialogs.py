@@ -242,9 +242,9 @@ class ChangePathDialog(_Base):
 
 
 class GameSettingsDialog(_Base):
-    def __init__(self, db, game: Game, parent=None):
+    def __init__(self, db, game: Game, parent=None, ctl=None):
         super().__init__(tr("game_settings") + " — " + game.title, parent, width=620)
-        self.db, self.game = db, game
+        self.db, self.game, self.ctl = db, game, ctl
         gs = self.gs = db.get_game_settings(game.id)
         form = QFormLayout()
         form.setSpacing(10)
@@ -297,6 +297,12 @@ class GameSettingsDialog(_Base):
         self.close_list.setPlaceholderText(tr("close_after_hint"))
         self.close_list.setMaximumHeight(70)
         self.lay.addWidget(self.close_list)
+        self.perf = None
+        if ctl is not None:
+            from ui.perf import PerfBox
+            self.perf = PerfBox(ctl.settings.get, game, gs, self)
+            self.perf.setEnabled(bool(ctl.settings.get("boost_enabled")))
+            self.lay.addWidget(self.perf)
         self.buttons()
 
     def _add_comp(self):
@@ -318,7 +324,11 @@ class GameSettingsDialog(_Base):
         gs.companion_apps = [self.comp.item(i).text() for i in range(self.comp.count())]
         gs.close_after = [l.strip() for l in self.close_list.toPlainText().splitlines() if l.strip()]
         gs.close_after_enabled = self.close_en.isChecked() and bool(gs.close_after)
+        if self.perf is not None:
+            self.perf.apply_to(gs)
         self.db.save_game_settings(gs)
+        if self.ctl is not None:
+            self.ctl.boost_profile_changed(self.game.id)
         self.accept()
 
 
