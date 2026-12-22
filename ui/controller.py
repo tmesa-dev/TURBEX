@@ -20,7 +20,7 @@ from app import paths
 from app.i18n import tr
 from core.covers import CoverService
 from core.env import ScanEnv
-from core.models import Game
+from core.models import Game, LaunchPlan
 from core.search import SearchIndex
 from database.db import Database
 from integrations import catalog
@@ -328,6 +328,29 @@ class AppController(QObject):
         gid = self.db.add_manual_game(title, exe, args, cover, source=kind)
         self.fetch_covers(only=[gid])
         return gid
+
+    # ------------------------------------------------------------------ apps by the same developer
+    def companion_path(self, c):
+        from core.companions import find
+        try:
+            return find(c, self.env.registry, str(self.env.local_appdata))
+        except Exception:
+            log.exception("companion detection failed")
+            return None
+
+    def open_companion(self, c):
+        """Start it when installed, otherwise open its official GitHub Releases page."""
+        path = self.companion_path(c)
+        try:
+            # ShellExecute: Windows itself shows the UAC prompt if the app asks for admin rights
+            execute_plan(LaunchPlan(kind="uri", target=path or c.page))
+            if path:
+                self.toast.emit(tr("companion_started", n=c.name), "info")
+        except LaunchError as e:
+            self.toast.emit(tr("err_" + e.key, d=e.detail), "error")
+        except OSError as e:
+            if getattr(e, "winerror", None) != 1223:      # 1223 = user said No to the UAC prompt
+                self.toast.emit(tr("err_generic", d=str(e)), "error")
 
     # ------------------------------------------------------------------ game boost
     def set_boost_mode(self, game_id: int, mode: str):

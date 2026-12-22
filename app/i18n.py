@@ -231,6 +231,13 @@ S = {
                              "تم فتح {d}. شغّل اللعبة من هناك (لا يوجد أمر تشغيل رسمي لها)."),
     "err_open_client_library": ("Opened {d}. Uninstall the game from there.", "تم فتح {d}. ألغِ تثبيت اللعبة من هناك."),
     "err_generic": ("Something went wrong: {d}", "حدث خطأ: {d}"),
+    # apps by the same developer
+    "same_dev": ("From the same developer", "من نفس المطوّر"),
+    "companion_open": ("Open", "تشغيل"),
+    "companion_get": ("Download from GitHub", "تحميل من GitHub"),
+    "companion_installed": ("Installed", "مثبّت"),
+    "companion_not_installed": ("Not installed — opens its official GitHub page", "غير مثبّت — يفتح صفحته الرسمية في GitHub"),
+    "companion_started": ("Starting {n}…", "جارٍ تشغيل {n}…"),
     # game boost / performance
     "s_performance": ("Performance (Game Boost)", "الأداء (تسريع الألعاب)"),
     "perf_menu": ("Performance profile", "ملف الأداء"),

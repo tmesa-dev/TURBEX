@@ -73,6 +73,7 @@ class HomePage(QScrollArea):
         for t in (self.t_total, self.t_inst, self.t_tracked, self.t_plat):
             tiles.addWidget(t)
         self.v.addLayout(tiles)
+        self._build_companions()
 
         self.rows = {}
         for key, title, sort, status in (("recent", "recently_played", "last", ""),
@@ -107,6 +108,60 @@ class HomePage(QScrollArea):
         ctl.covers_changed.connect(lambda _gid: self.refresh_hero())
         ctl.running_changed.connect(self._running)
         self.refresh()
+
+    # ------------------------------------------------------------ same developer
+    def _build_companions(self):
+        from PySide6.QtWidgets import QFrame
+        from core.companions import COMPANIONS
+        self.companion_rows = []
+        for c in COMPANIONS:
+            card = QFrame()
+            card.setObjectName("Card")
+            h = QHBoxLayout(card)
+            h.setContentsMargins(20, 16, 20, 16)
+            h.setSpacing(16)
+            icon = QLabel()
+            icon.setFixedSize(48, 48)
+            h.addWidget(icon)
+            text = QVBoxLayout()
+            name = QLabel(f"{c.name}   ·   <span style='font-size:12px;opacity:.7'>{tr('same_dev')}</span>")
+            name.setObjectName("H2")
+            desc = QLabel(c.desc_ar if language() == "ar" else c.desc_en)
+            desc.setObjectName("Muted")
+            desc.setWordWrap(True)
+            status = QLabel()
+            status.setObjectName("Small")
+            text.addWidget(name)
+            text.addWidget(desc)
+            text.addWidget(status)
+            h.addLayout(text, 1)
+            btn = QPushButton()
+            btn.setObjectName("Primary")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _=False, cc=c: (self.ctl.open_companion(cc), self.refresh_companions()))
+            h.addWidget(btn)
+            self.v.addWidget(card)
+            self.companion_rows.append((c, icon, status, btn))
+        self.refresh_companions()
+
+    def refresh_companions(self):
+        from PySide6.QtCore import QFileInfo, QSize
+        from PySide6.QtWidgets import QFileIconProvider
+        for c, icon, status, btn in self.companion_rows:
+            path = self.ctl.companion_path(c)
+            status.setText(tr("companion_installed") if path else tr("companion_not_installed"))
+            btn.setText("▶  " + tr("companion_open") if path else "⬇  " + tr("companion_get"))
+            if path:
+                icon.setPixmap(QFileIconProvider().icon(QFileInfo(path)).pixmap(QSize(48, 48)))
+            else:
+                icon.setText("TM")
+                icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                icon.setStyleSheet("background:#2a2f3a;border-radius:12px;font-weight:800;")
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if hasattr(self, "companion_rows"):
+            self.refresh_companions()     # picks up an install done while TURBEX was open
 
     def _ctx(self, gid, pos):
         from ui.game_menu import build_game_menu
