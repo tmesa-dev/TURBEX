@@ -25,7 +25,7 @@ Options: `--minimized` starts TURBEX in the tray. `--debug` turns on detailed lo
 Setup.exe needs Inno Setup 6 (`winget install JRSoftware.InnoSetup`). It asks for English or Arabic, installs for all users or only for you, adds a Start menu entry, and registers TURBEX in **Settings → Apps → Installed apps** so it can be uninstalled from there.
 
 ## Updates (GitHub Releases)
-TURBEX checks `https://github.com/tmesa-dev/TURBEX/releases/latest` (Settings → Updates, or automatically once a day). It downloads `Setup.exe`, checks it against `Setup.exe.sha256`, and installs it silently. A release with no checksum, or a file that fails the check, is never installed.
+TURBEX checks `https://github.com/tmesa-dev/TURBEX/releases/latest` (Settings → Updates, or automatically every 6 hours while it runs). A new version opens a popup showing what's new with an **Update now** button, or a Windows notification when TURBEX is in the tray. It downloads `Setup.exe`, checks it against `Setup.exe.sha256`, and installs it silently. A release with no checksum, or a file that fails the check, is never installed.
 
 To publish a new version:
 1. Change `__version__` in `app/version.py` (for example `1.0.2`). Write what's new in `release-notes/v1.0.2.md`, using `<!-- en -->` and `<!-- ar -->` sections. Users see it in the update popup, in their language. Then commit.
