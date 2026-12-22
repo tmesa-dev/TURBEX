@@ -71,7 +71,7 @@ class AppController(QObject):
     toast = Signal(str, str)              # message, kind: info|success|error
     running_changed = Signal(int, bool)
     window_action = Signal(str)           # minimize | tray | quit
-    update_found = Signal(object)         # core.updater.Release
+    update_found = Signal(object, bool)   # core.updater.Release, manual check
     update_status = Signal(str, str)      # message, kind
     update_progress = Signal(int)         # percent
     _db_changed = Signal(str)
@@ -344,10 +344,10 @@ class AppController(QObject):
                 if manual:
                     self.update_status.emit(tr("up_to_date", v=__version__), "success")
                 return
+            if not manual and self.settings.get("skipped_version") == rel.version:
+                return
             self.pending_release = rel
-            self.update_found.emit(rel)
-            if not manual:
-                self.toast.emit(tr("update_available_toast", v=rel.version), "info")
+            self.update_found.emit(rel, manual)
 
         def failed(msg):
             self._update_busy = False
@@ -360,7 +360,7 @@ class AppController(QObject):
     def auto_check_updates(self):
         if not self.settings.get("auto_update_check"):
             return
-        if time.time() - (self.settings.get("last_update_check") or 0) < 86400:
+        if time.time() - (self.settings.get("last_update_check") or 0) < 6 * 3600:
             return
         self.check_updates(manual=False)
 

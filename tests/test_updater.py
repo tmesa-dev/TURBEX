@@ -31,6 +31,14 @@ def test_asset_and_checksum_selection():
     assert expected_sha256(f"{'b' * 64}  Other.exe", "Setup.exe") is None
 
 
+def test_bilingual_notes():
+    from core.updater import notes_for
+    text = "v2\n<!-- en -->\n- Faster scan\n<!-- ar -->\n- فحص أسرع"
+    assert notes_for(text, "ar") == "v2\n\n- فحص أسرع"
+    assert notes_for(text, "en") == "v2\n\n- Faster scan"
+    assert notes_for("- plain", "ar") == "- plain"
+
+
 def test_invalid_repo():
     with pytest.raises(UpdateError) as e:
         updater.check("not a repo")

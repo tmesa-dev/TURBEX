@@ -267,7 +267,7 @@ class SettingsPage(QScrollArea):
         pl.addLayout(br)
         self.upd_panel.hide()
         u.add(self.upd_panel)
-        self.ctl.update_found.connect(self._show_release)
+        self.ctl.update_found.connect(lambda rel, _manual: self._show_release(rel))
         self.ctl.update_status.connect(self._update_status)
         self.ctl.update_progress.connect(lambda p: (self.upd_bar.show(), self.upd_bar.setValue(p),
                                                    self.upd_status.setText(tr("update_downloading", p=p))))

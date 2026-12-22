@@ -29,6 +29,7 @@ DEFAULTS = {
     "auto_update_check": True,
     "update_repo": "",            # empty -> app.version.GITHUB_REPO
     "last_update_check": 0,
+    "skipped_version": "",
 }
 
 ACCENTS = ["#7c5cff", "#00d1ff", "#ff3d71", "#00e096", "#ffaa00", "#ff6b35", "#e040fb", "#4d7cff"]

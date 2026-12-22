@@ -28,7 +28,7 @@ Setup.exe needs Inno Setup 6 (`winget install JRSoftware.InnoSetup`). It asks fo
 TURBEX checks `https://github.com/tmesa-dev/TURBEX/releases/latest` (Settings → Updates, or automatically once a day). It downloads `Setup.exe`, checks it against `Setup.exe.sha256`, and installs it silently. A release with no checksum, or a file that fails the check, is never installed.
 
 To publish a new version:
-1. Change `__version__` in `app/version.py` (for example `1.0.1`) and commit.
+1. Change `__version__` in `app/version.py` (for example `1.0.2`). Write what's new in `release-notes/v1.0.2.md`, using `<!-- en -->` and `<!-- ar -->` sections. Users see it in the update popup, in their language. Then commit.
 2. `git tag v1.0.1` and `git push origin main --tags`.
 3. The `release` workflow runs the tests, builds Setup.exe, and publishes the release with both files.
 

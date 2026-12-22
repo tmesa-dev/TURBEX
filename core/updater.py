@@ -125,6 +125,18 @@ def check(repo: str, current: str = __version__) -> Optional[Release]:
     return rel if is_newer(rel.version, current) else None
 
 
+def notes_for(notes: str, lang: str) -> str:
+    """Release notes may hold both languages:  <!-- en --> ... <!-- ar --> ...
+    Returns the part for `lang` (the whole text when there are no markers)."""
+    parts = re.split(r"<!--\s*(en|ar)\s*-->", notes or "")
+    if len(parts) < 3:
+        return (notes or "").strip()
+    blocks = {parts[i]: parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)}
+    tail = parts[0].strip()
+    body = blocks.get(lang) or blocks.get("en") or next(iter(blocks.values()))
+    return "\n\n".join(x for x in (tail, body) if x)
+
+
 def expected_sha256(text: str, asset_name: str) -> Optional[str]:
     """Accepts '<hex>', '<hex>  Setup.exe' or a multi-line checksums file."""
     for line in text.splitlines():

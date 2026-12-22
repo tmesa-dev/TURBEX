@@ -175,6 +175,8 @@ class MainWindow(QMainWindow):
         ctl.library_changed.connect(self.refresh_collections)
         ctl.window_action.connect(self._window_action)
         ctl.running_changed.connect(lambda *_: self._update_tray_menu())
+        ctl.update_found.connect(self._update_found)
+        self._update_dlg = None
 
         QShortcut(QKeySequence("Ctrl+K"), self, self.palette_popup.open)
         QShortcut(QKeySequence("Ctrl+F"), self, lambda: (self.search.setFocus(), self.search.selectAll()))
@@ -335,6 +337,30 @@ class MainWindow(QMainWindow):
         if not self.isVisible() and self.tray and self.ctl.settings.get("notify_session_end"):
             self.tray.showMessage("TURBEX", text, self.app_icon, 4000)
 
+    # ---------------------------------------------------------------- updates
+    def _update_found(self, rel, manual):
+        """New version on GitHub: popup with what's new (or a tray notification while hidden)."""
+        if self.isVisible() and not self.isMinimized():
+            self.show_update_dialog()
+        elif self.tray:
+            self.tray.showMessage(tr("update_available", v=rel.version), tr("update_tray", v=rel.version),
+                                  self.app_icon, 10000)
+            self.toasts.show(tr("update_available", v=rel.version), "info")
+        else:
+            self.show_update_dialog()
+
+    def show_update_dialog(self):
+        rel = self.ctl.pending_release
+        if rel is None or self._update_dlg is not None:
+            return
+        from ui.dialogs.update_dialog import UpdateDialog
+        if not self.isVisible() or self.isMinimized():
+            self.showNormal()
+            self.activateWindow()
+        self._update_dlg = UpdateDialog(self.ctl, rel, self)
+        self._update_dlg.finished.connect(lambda *_: setattr(self, "_update_dlg", None))
+        self._update_dlg.open()
+
     def _scan_state(self, on):
         self.scan_btn.setEnabled(not on)
         self.scan_label.setVisible(on)
@@ -362,6 +388,8 @@ class MainWindow(QMainWindow):
         self.tray.setToolTip("TURBEX")
         self.tray.activated.connect(lambda r: self.bring_to_front() if r in (
             QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick) else None)
+        self.tray.messageClicked.connect(self.show_update_dialog)
+        self.ctl.update_found.connect(lambda *_: self._update_tray_menu())
         self.tray_menu = QMenu()
         self.tray.setContextMenu(self.tray_menu)
         self._update_tray_menu()
@@ -374,6 +402,8 @@ class MainWindow(QMainWindow):
         m = self.tray_menu
         m.clear()
         m.addAction(tr("tray_open"), self.bring_to_front)
+        if self.ctl.pending_release:
+            m.addAction("⬆ " + tr("update_available", v=self.ctl.pending_release.version), self.show_update_dialog)
         m.addSeparator()
         recent = sorted([g for g in self.ctl.games if g.installed and g.last_played],
                         key=lambda g: g.last_played, reverse=True)[:6]

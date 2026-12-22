@@ -124,6 +124,10 @@ class TurbexApp:
         else:
             QTimer.singleShot(400, self.ctl.fetch_covers)
         QTimer.singleShot(6000, self.ctl.auto_check_updates)
+        # TURBEX often stays in the tray for days: keep checking (the controller limits it to once per 6 h)
+        self._update_timer = QTimer()
+        self._update_timer.timeout.connect(self.ctl.auto_check_updates)
+        self._update_timer.start(60 * 60 * 1000)
         snap = next((a.split("=", 1)[1] for a in self.argv if a.startswith("--snapshot=")), None)
         if snap:
             QTimer.singleShot(9000, lambda: self._snapshots(snap))
