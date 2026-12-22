@@ -42,11 +42,23 @@ class _Signals(QObject):
 
 
 class Worker(QRunnable):
+    # Callers usually drop their reference right after pool.start(w). Without one here, Python
+    # collects the Worker and its _Signals while it runs, and the queued done/failed signal is
+    # silently lost (that left "Checking for updates…" stuck forever). Held until delivered.
+    _live: set = set()
+
     def __init__(self, fn: Callable, *args, **kwargs):
         super().__init__()
         self.fn, self.args, self.kwargs = fn, args, kwargs
         self.s = _Signals()
-        self.setAutoDelete(True)
+        self.setAutoDelete(False)
+        Worker._live.add(self)
+        self.s.done.connect(self._release)
+        self.s.failed.connect(self._release)
+
+    def _release(self, *_):
+        # runs on the UI thread; let the other slots of this emission run first
+        QTimer.singleShot(0, lambda: Worker._live.discard(self))
 
     @Slot()
     def run(self):
